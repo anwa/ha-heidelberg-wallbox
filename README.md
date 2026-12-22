@@ -1,0 +1,96 @@
+# Heidelberg Wallbox for Home Assistant
+
+**English** | [Deutsch](https://github.com/anwa/ha-heidelberg-wallbox/blob/main/README.de.md)
+
+Reads a Heidelberg Energy Control wallbox through a Modbus TCP gateway.
+Everything is set up in the UI. If your YAML configuration already has a Modbus
+hub for the same gateway, the integration uses its connection, so both can run
+side by side.
+
+**This version only reads.** It cannot start, stop or limit charging.
+
+This is an unofficial project, not affiliated with Heidelberg or Amperfied.
+
+## Requirements
+
+- Home Assistant 2026.12 or newer
+- A Heidelberg Energy Control with its own Modbus address. Tested with register
+  layout 1.0.8. Older layouts should work without the control values, but have
+  not been tried on a real wallbox. The Connect series is not supported.
+- A gateway from RS485 to Modbus TCP (e.g. Waveshare). Baud rate and parity are
+  set on the gateway and must match the wallbox.
+
+## Installation
+
+**Marketplace:** Open *Settings → Marketplace*, select *Add from link* and
+enter `https://github.com/anwa/ha-heidelberg-wallbox`. Then open the repository
+in the list and install it.
+
+**Manually:** Copy the folder `custom_components/heidelberg_wallbox` to
+`<config>/custom_components/` and restart Home Assistant.
+
+## Setup
+
+*Settings → Devices & services → Add integration → Heidelberg Wallbox*
+
+Enter a name, the host and port of the gateway, and the Modbus address.
+
+- **Reconfigure** changes the host, port or Modbus address.
+- **Configure** changes the reading interval (10 s, from 5 to 300 s).
+
+## Running next to a YAML configuration
+
+Some gateways mix up the answers when two connections ask at the same time. The
+integration therefore looks for a Modbus hub with the same host and port in the
+YAML configuration:
+
+- **There is one:** All requests go through this hub, one after the other. No
+  second connection is opened. Enter the host exactly as in the YAML file; an IP
+  address in one place and a host name in the other are not recognized as the
+  same gateway.
+- **There is none:** The integration uses Home Assistant's shared Modbus
+  connections.
+
+After the hub was removed from the YAML file and Home Assistant was restarted,
+the integration switches over by itself. Home Assistant will drop access to YAML
+hubs with version 2027.10 and notes this in the log. Running side by side is
+meant for the time of moving over.
+
+## Entities
+
+| Entity | Enabled by default |
+|---|---|
+| Charging state, vehicle connected, charging | yes |
+| Apparent power, energy total | yes |
+| Energy since power on | no |
+| Current and voltage of L1, L2 and L3 | yes |
+| Current limit, failsafe current, watchdog timeout | yes |
+| Lowest and highest current set inside the wallbox | yes |
+| External lock, remote lock, standby allowed, temperature | yes |
+
+The wallbox measures apparent power and energy (VA and VAh). Home Assistant has
+no such unit for energy, so it is shown as kWh. The real energy can be slightly
+lower.
+
+## When something goes wrong
+
+- If polls fail, the last values are kept for up to two polls. From the third
+  one on, the entities are unavailable.
+- **Watchdog:** The wallbox falls back to its failsafe current when nobody talks
+  to it over Modbus. Reading counts as talking. While this integration is
+  polling, the wallbox does not notice if the automation that sets the current
+  has stopped working.
+
+## Development
+
+The tests run a real Home Assistant core against a fake Modbus gateway and need
+Python 3.14:
+
+```
+pip install -r requirements-test.txt
+pytest
+```
+
+## License
+
+[MIT](https://github.com/anwa/ha-heidelberg-wallbox/blob/main/LICENSE)
