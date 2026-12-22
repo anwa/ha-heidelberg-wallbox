@@ -2,12 +2,14 @@
 
 **English** | [Deutsch](https://github.com/anwa/ha-heidelberg-wallbox/blob/main/README.de.md)
 
-Reads a Heidelberg Energy Control wallbox through a Modbus TCP gateway.
+Reads and controls a Heidelberg Energy Control wallbox through a Modbus TCP gateway.
 Everything is set up in the UI. If your YAML configuration already has a Modbus
 hub for the same gateway, the integration uses its connection, so both can run
 side by side.
 
-**This version only reads.** It cannot start, stop or limit charging.
+**Control is off by default.** Until you turn it on in the options, the
+integration only reads. Control has been tested against a simulated wallbox, not
+yet on a real one.
 
 This is an unofficial project, not affiliated with Heidelberg or Amperfied.
 
@@ -36,7 +38,8 @@ in the list and install it.
 Enter a name, the host and port of the gateway, and the Modbus address.
 
 - **Reconfigure** changes the host, port or Modbus address.
-- **Configure** changes the reading interval (10 s, from 5 to 300 s).
+- **Configure** changes the reading interval (10 s, from 5 to 300 s) and turns
+  on control.
 
 ## Running next to a YAML configuration
 
@@ -75,6 +78,43 @@ The wallbox measures apparent power and energy (VA and VAh). Home Assistant has
 no such unit for energy, so it is shown as kWh. The real energy can be slightly
 lower.
 
+With control turned on, there are also:
+
+| Entity | Purpose |
+|---|---|
+| Switch *Charge* | Starts and stops charging. Off after every restart |
+| Select *Charging current* | 6, 10, 12 or 16 A per phase, the steps the wallbox knows. Kept over restarts |
+| Number *Energy limit* | Switches off after this many kWh, 0 means no limit |
+| Sensor *Charging control* | Why the vehicle is charging or not |
+
+## Control
+
+There is one rule: the wallbox gets the chosen current if the switch is on
+**and** charging is released. In every other case it gets 0 A.
+
+- **Release** (optional): a `binary_sensor` or `input_boolean` with your own
+  conditions, for example the state of charge of a home battery. Only `on` is a
+  release. Off, unknown, unavailable or a missing entity mean 0 A. The switch
+  cannot get around it. Without a release entity, the switch alone decides.
+- **Release expires after** (optional): protects against a release that is stuck
+  at `on`. The entity then has to be written regularly, the same state is enough.
+  A template sensor that is triggered every minute does that.
+- If the switch is on and the release comes back, charging goes on by itself.
+- The energy limit counts from switching on, and anew for every vehicle. It is
+  checked with every poll, so slightly more may be charged.
+- Every command is read back and repeated until the wallbox has taken it.
+- When Home Assistant stops or the entry is reloaded, the limit is set to 0 A and
+  the switch is off.
+- The wallbox is read at least every 30 s, so that its watchdog does not run out.
+
+Only the current limit (register 261) is ever written. **Nothing else may set it
+at the same time**, for example an automation: the integration corrects foreign
+values with the next poll.
+
+If Home Assistant fails completely, only the wallbox itself can stop charging.
+For this, its failsafe current must be 0 A and its watchdog must be on. If not, a
+message appears under *Settings → Repairs*.
+
 ## Charging sessions
 
 A session lasts from plugging in to unplugging. Pauses belong to it, but do not
@@ -99,8 +139,9 @@ stopped" the attribute `reason` tells who ended it:
   one on, the entities are unavailable.
 - **Watchdog:** The wallbox falls back to its failsafe current when nobody talks
   to it over Modbus. Reading counts as talking. While this integration is
-  polling, the wallbox does not notice if the automation that sets the current
-  has stopped working.
+  polling, the wallbox does not notice if an automation that sets the current
+  has stopped working. For control by this integration, *Release expires after*
+  covers this case.
 
 - For a bug report, please attach the file from *Download diagnostics* in the menu
   of the wallbox. It does not contain the host.

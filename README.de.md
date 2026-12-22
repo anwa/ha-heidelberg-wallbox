@@ -2,13 +2,15 @@
 
 [English](https://github.com/anwa/ha-heidelberg-wallbox/blob/main/README.md) | **Deutsch**
 
-Liest eine Wallbox Heidelberg Energy Control über einen Modbus-TCP-Wandler aus.
+Liest und steuert eine Wallbox Heidelberg Energy Control über einen
+Modbus-TCP-Wandler.
 Eingerichtet wird alles in der Oberfläche. Gibt es in der YAML-Konfiguration
 schon einen Modbus-Hub für denselben Wandler, nutzt die Integration dessen
 Verbindung. So können beide nebeneinander laufen.
 
-**Diese Version liest nur.** Sie kann das Laden weder starten noch stoppen noch
-begrenzen.
+**Die Steuerung ist ab Werk aus.** Bis sie in den Optionen eingeschaltet wird,
+liest die Integration nur. Die Steuerung wurde an einer nachgebildeten Wallbox
+getestet, noch nicht an einer echten.
 
 Dies ist ein inoffizielles Projekt ohne Verbindung zu Heidelberg oder Amperfied.
 
@@ -39,7 +41,8 @@ der Liste öffnen und installieren.
 Einzugeben sind ein Name, Host und Port des Wandlers und die Modbus-Adresse.
 
 - **Neu konfigurieren** ändert Host, Port oder Modbus-Adresse.
-- **Konfigurieren** ändert das Abfrageintervall (10 s, möglich sind 5 bis 300 s).
+- **Konfigurieren** ändert das Abfrageintervall (10 s, möglich sind 5 bis 300 s)
+  und schaltet die Steuerung ein.
 
 ## Betrieb neben einer YAML-Konfiguration
 
@@ -78,6 +81,46 @@ Die Wallbox misst Scheinleistung und Scheinenergie (VA und VAh). Für die Energi
 kennt Home Assistant diese Einheit nicht, deshalb steht dort kWh. Die wirkliche
 Energie kann etwas niedriger sein.
 
+Mit eingeschalteter Steuerung kommen hinzu:
+
+| Entität | Zweck |
+|---|---|
+| Schalter *Laden* | Startet und stoppt das Laden. Nach jedem Neustart aus |
+| Auswahl *Ladestrom* | 6, 10, 12 oder 16 A je Phase, die Stufen der Wallbox. Bleibt über Neustarts erhalten |
+| Zahl *Energiemenge* | Schaltet nach so vielen kWh ab, 0 heißt ohne Grenze |
+| Sensor *Ladesteuerung* | Warum das Fahrzeug lädt oder nicht |
+
+## Steuerung
+
+Es gibt eine Regel: Die Wallbox bekommt den gewählten Strom, wenn der Schalter an
+**und** das Laden freigegeben ist. In jedem anderen Fall bekommt sie 0 A.
+
+- **Freigabe** (optional): ein `binary_sensor` oder `input_boolean` mit eigenen
+  Bedingungen, zum Beispiel dem Ladestand eines Hausakkus. Nur `on` ist eine
+  Freigabe. Aus, unbekannt, nicht verfügbar oder eine fehlende Entität bedeuten
+  0 A. Der Schalter kann das nicht umgehen. Ohne Freigabe-Entität entscheidet
+  allein der Schalter.
+- **Freigabe läuft ab nach** (optional): schützt vor einer Freigabe, die auf `on`
+  hängen bleibt. Die Entität muss dann regelmäßig geschrieben werden, der gleiche
+  Zustand genügt. Ein Template-Sensor mit Auslöser jede Minute leistet das.
+- Ist der Schalter an und kommt die Freigabe zurück, geht das Laden von selbst
+  weiter.
+- Die Energiemenge zählt ab dem Einschalten und für jedes Fahrzeug neu. Geprüft
+  wird bei jeder Abfrage, es kann also etwas mehr geladen werden.
+- Jeder Befehl wird zurückgelesen und wiederholt, bis die Wallbox ihn übernimmt.
+- Wenn Home Assistant stoppt oder der Eintrag neu geladen wird, wird die Grenze
+  auf 0 A gesetzt, und der Schalter ist aus.
+- Die Wallbox wird mindestens alle 30 s abgefragt, damit ihr Watchdog nicht
+  abläuft.
+
+Geschrieben wird nur die Stromgrenze (Register 261). **Nichts anderes darf sie
+gleichzeitig setzen**, zum Beispiel eine Automation: Fremde Werte korrigiert die
+Integration bei der nächsten Abfrage.
+
+Fällt Home Assistant ganz aus, kann nur die Wallbox selbst das Laden beenden.
+Dafür muss ihr Rückfallstrom 0 A sein und ihr Watchdog eingeschaltet. Ist das
+nicht so, erscheint eine Meldung unter *Einstellungen → Reparaturen*.
+
 ## Ladevorgänge
 
 Ein Ladevorgang dauert vom Anstecken bis zum Abstecken. Pausen gehören dazu,
@@ -103,8 +146,9 @@ Die Ereignis-Entität kann Automationen auslösen. „Laden beendet“ und
   stehen. Ab der dritten sind die Entitäten nicht verfügbar.
 - **Watchdog:** Die Wallbox geht auf ihren Rückfallstrom, wenn niemand mehr über
   Modbus mit ihr spricht. Auch Lesen zählt dabei. Solange diese Integration
-  abfragt, bemerkt die Wallbox nicht, wenn die Automation ausfällt, die den Strom
-  vorgibt.
+  abfragt, bemerkt die Wallbox nicht, wenn eine Automation ausfällt, die den Strom
+  vorgibt. Steuert diese Integration, deckt *Freigabe läuft ab nach* diesen Fall
+  ab.
 
 - Für eine Fehlermeldung bitte die Datei aus *Diagnose herunterladen* im Menü der
   Wallbox anhängen. Der Host steht nicht darin.
