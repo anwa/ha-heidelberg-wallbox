@@ -56,8 +56,8 @@ Modbus-Hub mit demselben Host und Port:
 
 Wurde der Hub aus der YAML-Datei entfernt und Home Assistant neu gestartet,
 stellt sich die Integration von selbst um. Home Assistant beendet den Zugriff auf
-YAML-Hubs mit Version 2027.10 und weist im Log darauf hin. Der Parallelbetrieb
-ist für die Zeit der Umstellung gedacht.
+YAML-Hubs mit Version 2027.10. Der Parallelbetrieb ist für die Zeit der
+Umstellung gedacht.
 
 ## Entitäten
 

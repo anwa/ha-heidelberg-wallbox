@@ -53,8 +53,8 @@ YAML configuration:
 
 After the hub was removed from the YAML file and Home Assistant was restarted,
 the integration switches over by itself. Home Assistant will drop access to YAML
-hubs with version 2027.10 and notes this in the log. Running side by side is
-meant for the time of moving over.
+hubs with version 2027.10. Running side by side is meant for the time of moving
+over.
 
 ## Entities
 

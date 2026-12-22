@@ -97,7 +97,7 @@ class YamlHubLink:
         self._hass = hass
         self._name = name
         self._unit_id = unit_id
-        # Announces once in the log that this way ends with Home Assistant 2027.10.
+        # Fails early if the hub is missing. Deprecated, ends with 2027.10.
         get_hub(hass, name)
 
     async def async_read_input(self, address: int, count: int) -> list[int]:
