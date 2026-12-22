@@ -12,6 +12,7 @@ from homeassistant.config_entries import (
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 
 DOMAIN = "heidelberg_wallbox"
 SENSOR = "sensor"
@@ -134,6 +135,104 @@ async def test_a_vehicle_charges(hass, gateway) -> None:
     assert _state(hass, entry, "charging", BINARY).state == "on"
     assert float(_state(hass, entry, "power").state) == 4130
     assert float(_state(hass, entry, "current_limit").state) == 6
+
+
+def _counter(gateway, watt_hours):
+    """Set the total energy."""
+    gateway.set(17, f"{watt_hours >> 16:04x} {watt_hours & 0xFFFF:04x}")
+
+
+async def test_session_and_events(hass, gateway) -> None:
+    """A session is followed over a reload and ends with unplugging."""
+    entry = await _add(hass, gateway)
+    seen = []
+    event_id = _state(hass, entry, "session", "event").entity_id
+
+    def remember(event):
+        state = event.data["new_state"]
+        if event.data["entity_id"] == event_id and state and state.state != "unknown":
+            kind = state.attributes["event_type"]
+            if kind and (not seen or seen[-1][0] != state.state):
+                seen.append((state.state, kind, state.attributes.get("reason")))
+
+    hass.bus.async_listen("state_changed", remember)
+    _counter(gateway, 100000)
+    gateway.set(5, "0004")
+    await _refresh(hass, entry)
+    gateway.set(5, "0007 003c 003c 0000")
+    gateway.set(14, "0ac8")
+    await _refresh(hass, entry)
+    _counter(gateway, 103500)
+    await _refresh(hass, entry)
+    assert float(_state(hass, entry, "session_energy").state) == 3.5
+    assert _state(hass, entry, "active_phases").state == "2"
+    assert float(_state(hass, entry, "session_peak_power").state) == 2760
+    started = _state(hass, entry, "session_start").state
+    assert dt_util.parse_datetime(started)
+
+    # The counter goes on while the entry is not loaded.
+    await hass.config_entries.async_unload(entry.entry_id)
+    _counter(gateway, 105000)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert float(_state(hass, entry, "session_energy").state) == 5
+    assert _state(hass, entry, "session_start").state == started
+
+    gateway.set(5, "0005 0000 0000 0000")
+    gateway.set(14, "0000")
+    await _refresh(hass, entry)
+    gateway.set(5, "0002")
+    await _refresh(hass, entry)
+    assert float(_state(hass, entry, "session_energy").state) == 0
+    assert _state(hass, entry, "session_start").state == "unknown"
+    assert float(_state(hass, entry, "last_session_energy").state) == 5
+    assert _state(hass, entry, "last_session_start").state == started
+    assert dt_util.parse_datetime(_state(hass, entry, "last_session_end").state)
+    assert [event[1:] for event in seen] == [
+        ("connected", None),
+        ("charging_started", None),
+        ("charging_stopped", "vehicle"),
+        ("disconnected", None),
+    ]
+
+
+async def test_failed_polls_do_not_repeat_events(hass, gateway) -> None:
+    """An event is reported once, even if the next polls fail."""
+    entry = await _add(hass, gateway)
+    gateway.set(5, "0004")
+    await _refresh(hass, entry)
+    first = _state(hass, entry, "session", "event")
+    assert first.attributes["event_type"] == "connected"
+    gateway.silent = True
+    await _refresh(hass, entry)
+    assert entry.runtime_data.events == []
+    assert _state(hass, entry, "session", "event").state == first.state
+
+
+async def test_a_running_session_is_saved_and_removed(hass, gateway, tmp_path) -> None:
+    """The file is written while charging goes on, and goes with the entry."""
+    gateway.set(5, "0004")
+    entry = await _add(hass, gateway)
+    file = tmp_path / ".storage" / f"{DOMAIN}.{entry.entry_id}"
+    for _ in range(30):
+        # Polling faster than the delay must not put off saving.
+        await _refresh(hass, entry)
+        await asyncio.sleep(0.05)
+    assert json.loads(file.read_text("utf-8"))["data"]["current"]
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert not file.exists()
+
+
+async def test_diagnostics(hass, gateway) -> None:
+    """The report can be written as JSON and does not name the host."""
+    from custom_components.heidelberg_wallbox.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    entry = await _add(hass, gateway)
+    report = await async_get_config_entry_diagnostics(hass, entry)
+    assert "127.0.0.1" not in json.dumps(report, default=str)
+    assert (report["connection"], report["layout"]) == ("SharedLink", "1.0.8")
 
 
 async def test_only_reads(hass, gateway) -> None:
@@ -288,7 +387,7 @@ def test_translations_are_complete() -> None:
     )
     assert keys(de) == keys(en)
 
-    from custom_components.heidelberg_wallbox import binary_sensor, sensor
+    from custom_components.heidelberg_wallbox import binary_sensor, event, sensor
     from custom_components.heidelberg_wallbox.registers import CHARGING_STATES
 
     groups = {
@@ -298,5 +397,9 @@ def test_translations_are_complete() -> None:
     for platform, descriptions in groups.items():
         named = {d.translation_key for d in descriptions if d.translation_key}
         assert named == set(en["entity"][platform])
+    [name] = en["entity"]["event"]
+    assert name == event.SESSION_EVENT.translation_key
+    attributes = en["entity"]["event"][name]["state_attributes"]
+    assert set(attributes["event_type"]["state"]) == set(event.EVENTS)
     states = en["entity"][SENSOR]["charging_state"]["state"]
     assert set(states) == set(CHARGING_STATES.values())

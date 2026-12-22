@@ -19,6 +19,7 @@ def test_idle() -> None:
     assert values["charging_state"] == "a1"
     assert (values["vehicle_connected"], values["charging"]) == (False, False)
     assert values["temperature"] == 15.2
+    assert values["active_phases"] == 0
     assert [values[f"voltage_l{phase}"] for phase in (1, 2, 3)] == [231, 233, 228]
     assert values["external_lock"] is True
     assert values["energy_total"] == 4266.992
@@ -32,6 +33,7 @@ def test_charging() -> None:
     assert (values["vehicle_connected"], values["charging"]) == (True, True)
     assert [values[f"current_l{phase}"] for phase in (1, 2, 3)] == [16, 15.9, 16.1]
     assert values["power"] == 11040
+    assert values["active_phases"] == 3
 
 
 @pytest.mark.parametrize(
