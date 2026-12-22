@@ -7,11 +7,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 
 from .const import DOMAIN
-from .coordinator import WallboxConfigEntry, WallboxCoordinator
+from .coordinator import WallboxConfigEntry, WallboxCoordinator, session_store
 from .link import async_get_link
 from .wallbox import READ_ERRORS, NotAWallboxError, Wallbox
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WallboxConfigEntry) -> bool:
@@ -39,4 +39,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: WallboxConfigEntry) -> b
 
 async def async_unload_entry(hass: HomeAssistant, entry: WallboxConfigEntry) -> bool:
     """Unload a wallbox."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        await entry.runtime_data.async_save()
+    return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: WallboxConfigEntry) -> None:
+    """Delete the stored sessions together with the wallbox."""
+    await session_store(hass, entry).async_remove()

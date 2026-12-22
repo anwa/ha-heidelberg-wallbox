@@ -104,6 +104,36 @@
       },
       "max_current": {
         "name": "Größter Strom"
+      },
+      "active_phases": {
+        "name": "Aktive Phasen"
+      },
+      "session_energy": {
+        "name": "Ladevorgang Energie"
+      },
+      "session_start": {
+        "name": "Ladevorgang Beginn"
+      },
+      "session_charging_time": {
+        "name": "Ladevorgang Ladedauer"
+      },
+      "session_peak_power": {
+        "name": "Ladevorgang Höchstleistung"
+      },
+      "last_session_energy": {
+        "name": "Letzter Ladevorgang Energie"
+      },
+      "last_session_start": {
+        "name": "Letzter Ladevorgang Beginn"
+      },
+      "last_session_end": {
+        "name": "Letzter Ladevorgang Ende"
+      },
+      "last_session_charging_time": {
+        "name": "Letzter Ladevorgang Ladedauer"
+      },
+      "last_session_peak_power": {
+        "name": "Letzter Ladevorgang Höchstleistung"
       }
     },
     "binary_sensor": {
@@ -118,6 +148,22 @@
       },
       "standby": {
         "name": "Standby erlaubt"
+      }
+    },
+    "event": {
+      "session": {
+        "name": "Ereignis",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "connected": "Fahrzeug angesteckt",
+              "charging_started": "Laden begonnen",
+              "charging_stopped": "Laden beendet",
+              "disconnected": "Fahrzeug abgesteckt",
+              "error": "Fehler"
+            }
+          }
+        }
       }
     }
   },

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -62,6 +64,33 @@ def _energy(key: str, *, enabled: bool) -> SensorEntityDescription:
     )
 
 
+def _time(key: str) -> SensorEntityDescription:
+    return SensorEntityDescription(
+        key=key, translation_key=key, device_class=SensorDeviceClass.TIMESTAMP
+    )
+
+
+def _charging_time(key: str) -> SensorEntityDescription:
+    return SensorEntityDescription(
+        key=key,
+        translation_key=key,
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=0,
+    )
+
+
+def _peak_power(key: str) -> SensorEntityDescription:
+    return SensorEntityDescription(
+        key=key,
+        translation_key=key,
+        device_class=SensorDeviceClass.APPARENT_POWER,
+        native_unit_of_measurement=UnitOfApparentPower.VOLT_AMPERE,
+        suggested_display_precision=0,
+    )
+
+
 def _setting(
     key: str,
     unit: str = UnitOfElectricCurrent.AMPERE,
@@ -93,6 +122,27 @@ SENSORS: tuple[SensorEntityDescription, ...] = (
     ),
     _energy("energy_total", enabled=True),
     _energy("energy_since_power_on", enabled=False),
+    SensorEntityDescription(
+        key="active_phases",
+        translation_key="active_phases",
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    _energy("session_energy", enabled=True),
+    _time("session_start"),
+    _charging_time("session_charging_time"),
+    _peak_power("session_peak_power"),
+    # Not a counter, the next session may well be smaller.
+    SensorEntityDescription(
+        key="last_session_energy",
+        translation_key="last_session_energy",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=2,
+    ),
+    _time("last_session_start"),
+    _time("last_session_end"),
+    _charging_time("last_session_charging_time"),
+    _peak_power("last_session_peak_power"),
     _current("current_l1"),
     _current("current_l2"),
     _current("current_l3"),
@@ -143,7 +193,7 @@ class WallboxSensor(WallboxEntity, SensorEntity):
     """A value that is polled."""
 
     @property
-    def native_value(self) -> float | int | str | None:
+    def native_value(self) -> float | int | str | datetime | None:
         """Return the last value read."""
         return self.coordinator.data.get(self.entity_description.key)
 

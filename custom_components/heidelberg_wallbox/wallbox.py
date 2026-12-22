@@ -34,6 +34,11 @@ class Wallbox:
         """Wrap the link; no I/O happens here."""
         self._link = link
 
+    @property
+    def link_type(self) -> str:
+        """Return which way the wallbox is reached, for diagnostics."""
+        return type(self._link).__name__
+
     async def async_identify(self) -> WallboxInfo:
         """Read the register layout and the limits set inside the wallbox."""
         [layout] = await self._link.async_read_input(LAYOUT_ADDRESS, 1)

@@ -33,6 +33,8 @@ CHARGING_STATES: Final = {
 }
 _CONNECTED: Final = {2: False, 3: False, 4: True, 5: True, 6: True, 7: True, 8: True}
 _CHARGING_ALLOWED: Final = {7, 8}
+# A phase carries current from here on; vehicles never charge with less than 6 A.
+_PHASE_IN_USE: Final = 10
 
 type Value = float | int | str | bool | None
 
@@ -75,6 +77,7 @@ def decode_status(words: list[int]) -> dict[str, Value]:
         "charging_state": CHARGING_STATES.get(state),
         "vehicle_connected": _CONNECTED.get(state),
         "charging": state in _CHARGING_ALLOWED and power > 0,
+        "active_phases": sum(current >= _PHASE_IN_USE for current in (i1, i2, i3)),
         "current_l1": i1 / 10,
         "current_l2": i2 / 10,
         "current_l3": i3 / 10,

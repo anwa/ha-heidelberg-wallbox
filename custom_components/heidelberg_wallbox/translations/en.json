@@ -104,6 +104,36 @@
       },
       "max_current": {
         "name": "Highest current"
+      },
+      "active_phases": {
+        "name": "Active phases"
+      },
+      "session_energy": {
+        "name": "Session energy"
+      },
+      "session_start": {
+        "name": "Session start"
+      },
+      "session_charging_time": {
+        "name": "Session charging time"
+      },
+      "session_peak_power": {
+        "name": "Session peak power"
+      },
+      "last_session_energy": {
+        "name": "Last session energy"
+      },
+      "last_session_start": {
+        "name": "Last session start"
+      },
+      "last_session_end": {
+        "name": "Last session end"
+      },
+      "last_session_charging_time": {
+        "name": "Last session charging time"
+      },
+      "last_session_peak_power": {
+        "name": "Last session peak power"
       }
     },
     "binary_sensor": {
@@ -118,6 +148,22 @@
       },
       "standby": {
         "name": "Standby allowed"
+      }
+    },
+    "event": {
+      "session": {
+        "name": "Event",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "connected": "Vehicle plugged in",
+              "charging_started": "Charging started",
+              "charging_stopped": "Charging stopped",
+              "disconnected": "Vehicle unplugged",
+              "error": "Error"
+            }
+          }
+        }
       }
     }
   },
