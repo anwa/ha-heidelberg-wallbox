@@ -236,7 +236,7 @@ async def test_diagnostics(hass, gateway) -> None:
 
 
 async def test_only_reads(hass, gateway) -> None:
-    """Setting up, polling and unloading never write a register."""
+    """Without control turned on, no register is ever written."""
     entry = await _add(hass, gateway)
     await _refresh(hass, entry)
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -387,16 +387,34 @@ def test_translations_are_complete() -> None:
     )
     assert keys(de) == keys(en)
 
-    from custom_components.heidelberg_wallbox import binary_sensor, event, sensor
+    from custom_components.heidelberg_wallbox import (
+        binary_sensor,
+        event,
+        number,
+        select,
+        sensor,
+        switch,
+    )
+    from custom_components.heidelberg_wallbox.control import STATUSES
     from custom_components.heidelberg_wallbox.registers import CHARGING_STATES
 
     groups = {
-        SENSOR: sensor.SENSORS + sensor.CONTROL_SENSORS + sensor.LIMIT_SENSORS,
+        SENSOR: (
+            *sensor.SENSORS,
+            *sensor.CONTROL_SENSORS,
+            *sensor.LIMIT_SENSORS,
+            sensor.STATUS_SENSOR,
+        ),
+        "switch": (switch.CHARGE_SWITCH,),
+        "number": (number.ENERGY_LIMIT,),
+        "select": (select.CHARGE_CURRENT,),
         BINARY: binary_sensor.BINARY_SENSORS + binary_sensor.CONTROL_BINARY_SENSORS,
     }
     for platform, descriptions in groups.items():
         named = {d.translation_key for d in descriptions if d.translation_key}
         assert named == set(en["entity"][platform])
+    status = en["entity"][SENSOR]["control_status"]["state"]
+    assert set(status) == set(STATUSES)
     [name] = en["entity"]["event"]
     assert name == event.SESSION_EVENT.translation_key
     attributes = en["entity"]["event"][name]["state_attributes"]

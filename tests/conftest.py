@@ -37,6 +37,10 @@ class FakeGateway:
         self.requests: list[tuple[int, int, int]] = []
         self.functions: set[int] = set()
         self.connections = 0
+        # Written registers, and what goes wrong with writing.
+        self.writes: list[tuple[int, int]] = []
+        self.lose_writes = False
+        self.ignore_writes = False
         self.lose = 0
         self.silent = False
         self.port = 0
@@ -90,6 +94,15 @@ class FakeGateway:
                 if self.lose:
                     self.lose -= 1
                     continue
+                if function == 6:
+                    if self.lose_writes:
+                        continue
+                    self.writes.append((address, count))
+                    if not self.ignore_writes:
+                        self.wallboxes[unit][3][address] = count
+                    writer.write(header + pdu)
+                    await writer.drain()
+                    continue
                 registers = self.wallboxes[unit].get(function, {})
                 asked = range(address, address + count)
                 if any(a not in registers for a in asked):
@@ -127,8 +140,11 @@ def fast_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-async def hass(tmp_path: Path):
-    """A running Home Assistant that finds the integration."""
+async def hass(tmp_path: Path, gateway: FakeGateway):
+    """A running Home Assistant that finds the integration.
+
+    It stops before the gateway does, as control has a last word to say.
+    """
     hass = HomeAssistant(str(tmp_path))
     hass.config.skip_pip = True
     loader.async_setup(hass)
