@@ -66,7 +66,10 @@ Umstellung gedacht.
 | Ladezustand, Fahrzeug angeschlossen, Laden | ja |
 | Scheinleistung, Energie gesamt | ja |
 | Energie seit dem Einschalten | nein |
-| Strom und Spannung von L1, L2 und L3 | ja |
+| Strom und Spannung von L1, L2 und L3, aktive Phasen | ja |
+| Ladevorgang: Energie, Beginn, Ladedauer, Höchstleistung | ja |
+| Letzter Ladevorgang: Energie, Beginn, Ende, Ladedauer, Höchstleistung | ja |
+| Ereignis: angesteckt, Laden begonnen, Laden beendet, abgesteckt, Fehler | ja |
 | Stromgrenze, Rückfallstrom, Watchdog-Zeit | ja |
 | Kleinster und größter in der Wallbox eingestellter Strom | ja |
 | Externe Sperre, Fernsperre, Standby erlaubt, Temperatur | ja |
@@ -74,6 +77,25 @@ Umstellung gedacht.
 Die Wallbox misst Scheinleistung und Scheinenergie (VA und VAh). Für die Energie
 kennt Home Assistant diese Einheit nicht, deshalb steht dort kWh. Die wirkliche
 Energie kann etwas niedriger sein.
+
+## Ladevorgänge
+
+Ein Ladevorgang dauert vom Anstecken bis zum Abstecken. Pausen gehören dazu,
+zählen aber nicht zur Ladedauer. Die Energie kommt aus dem Gesamtzähler der
+Wallbox und stimmt deshalb auch, wenn Home Assistant zwischendurch neu startet.
+Ist beim Hinzufügen der Integration schon ein Fahrzeug angesteckt, beginnt der
+Ladevorgang in diesem Moment. Anstecken ohne Laden ersetzt den letzten
+Ladevorgang nicht.
+
+Die Ereignis-Entität kann Automationen auslösen. „Laden beendet“ und
+„abgesteckt“ enthalten die Energie des Ladevorgangs im Attribut `energy`. Bei
+„Laden beendet“ nennt das Attribut `reason`, wer beendet hat:
+
+- `vehicle`: Das Fahrzeug fordert nichts mehr an, zum Beispiel weil es voll ist.
+  Manche Fahrzeuge laden ab und zu nach, dann kommt das mehrmals vor.
+- `wallbox`: Das Laden ist nicht mehr erlaubt, zum Beispiel weil der Strom auf
+  0 A gestellt wurde.
+- `other`: Alles andere, zum Beispiel ein Fehler.
 
 ## Verhalten bei Störungen
 
@@ -83,6 +105,9 @@ Energie kann etwas niedriger sein.
   Modbus mit ihr spricht. Auch Lesen zählt dabei. Solange diese Integration
   abfragt, bemerkt die Wallbox nicht, wenn die Automation ausfällt, die den Strom
   vorgibt.
+
+- Für eine Fehlermeldung bitte die Datei aus *Diagnose herunterladen* im Menü der
+  Wallbox anhängen. Der Host steht nicht darin.
 
 ## Entwicklung
 

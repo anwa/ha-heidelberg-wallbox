@@ -63,7 +63,10 @@ over.
 | Charging state, vehicle connected, charging | yes |
 | Apparent power, energy total | yes |
 | Energy since power on | no |
-| Current and voltage of L1, L2 and L3 | yes |
+| Current and voltage of L1, L2 and L3, active phases | yes |
+| Current session: energy, start, charging time, peak power | yes |
+| Last session: energy, start, end, charging time, peak power | yes |
+| Event: plugged in, charging started, charging stopped, unplugged, error | yes |
 | Current limit, failsafe current, watchdog timeout | yes |
 | Lowest and highest current set inside the wallbox | yes |
 | External lock, remote lock, standby allowed, temperature | yes |
@@ -71,6 +74,24 @@ over.
 The wallbox measures apparent power and energy (VA and VAh). Home Assistant has
 no such unit for energy, so it is shown as kWh. The real energy can be slightly
 lower.
+
+## Charging sessions
+
+A session lasts from plugging in to unplugging. Pauses belong to it, but do not
+count as charging time. The energy comes from the total counter of the wallbox,
+so it stays right when Home Assistant restarts in between. If a vehicle is
+already plugged in when the integration is added, the session starts at that
+moment. Plugging in without charging does not replace the last session.
+
+The event entity can trigger automations. "Charging stopped" and "unplugged"
+carry the energy of the session in the attribute `energy`. For "charging
+stopped" the attribute `reason` tells who ended it:
+
+- `vehicle`: The vehicle no longer asks for power, for example because it is
+  full. Some vehicles top up now and then, so this can happen more than once.
+- `wallbox`: Charging is no longer allowed, for example because the current was
+  set to 0 A.
+- `other`: Anything else, for example an error.
 
 ## When something goes wrong
 
@@ -80,6 +101,9 @@ lower.
   to it over Modbus. Reading counts as talking. While this integration is
   polling, the wallbox does not notice if the automation that sets the current
   has stopped working.
+
+- For a bug report, please attach the file from *Download diagnostics* in the menu
+  of the wallbox. It does not contain the host.
 
 ## Development
 
