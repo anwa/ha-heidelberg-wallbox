@@ -9,8 +9,8 @@ schon einen Modbus-Hub für denselben Wandler, nutzt die Integration dessen
 Verbindung. So können beide nebeneinander laufen.
 
 **Die Steuerung ist ab Werk aus.** Bis sie in den Optionen eingeschaltet wird,
-liest die Integration nur. Die Steuerung wurde an einer nachgebildeten Wallbox
-getestet, noch nicht an einer echten.
+liest die Integration nur. Die Steuerung wurde an einer echten Wallbox mit
+Registerlayout 1.0.8 getestet.
 
 Dies ist ein inoffizielles Projekt ohne Verbindung zu Heidelberg oder Amperfied.
 

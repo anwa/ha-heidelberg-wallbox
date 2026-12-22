@@ -8,8 +8,8 @@ hub for the same gateway, the integration uses its connection, so both can run
 side by side.
 
 **Control is off by default.** Until you turn it on in the options, the
-integration only reads. Control has been tested against a simulated wallbox, not
-yet on a real one.
+integration only reads. Control has been tested on a real wallbox with
+register layout 1.0.8.
 
 This is an unofficial project, not affiliated with Heidelberg or Amperfied.
 
