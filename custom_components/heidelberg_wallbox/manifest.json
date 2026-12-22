@@ -1,0 +1,14 @@
+{
+  "domain": "heidelberg_wallbox",
+  "name": "Heidelberg Wallbox",
+  "codeowners": ["@anwa"],
+  "config_flow": true,
+  "dependencies": ["modbus"],
+  "documentation": "https://github.com/anwa/ha-heidelberg-wallbox",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/anwa/ha-heidelberg-wallbox/issues",
+  "loggers": ["modbus_connection", "tmodbus"],
+  "requirements": [],
+  "version": "0.1.0"
+}

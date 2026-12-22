@@ -1,0 +1,132 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a Heidelberg wallbox",
+        "data": {
+          "name": "Name",
+          "host": "Host",
+          "port": "Port",
+          "unit_id": "Modbus address"
+        },
+        "data_description": {
+          "host": "IP address or host name of the Modbus TCP gateway the wallbox is connected to.",
+          "unit_id": "The address set on the wallbox, from 1 to 247."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the connection",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "unit_id": "Modbus address"
+        },
+        "data_description": {
+          "host": "IP address or host name of the Modbus TCP gateway the wallbox is connected to.",
+          "unit_id": "The address set on the wallbox, from 1 to 247."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "No answer from the wallbox. Check host, port and Modbus address.",
+      "not_a_wallbox": "A device answered at this address, but it is not a Heidelberg Energy Control.",
+      "device_in_use": "The gateway is already in use with different connection settings."
+    },
+    "abort": {
+      "already_configured": "This wallbox is already set up.",
+      "reconfigure_successful": "The connection was changed."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Reading interval"
+        },
+        "data_description": {
+          "scan_interval": "How often the wallbox is read."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "charging_state": {
+        "name": "Charging state",
+        "state": {
+          "a1": "No vehicle, charging not allowed",
+          "a2": "No vehicle, charging allowed",
+          "b1": "Vehicle connected, charging not allowed",
+          "b2": "Vehicle connected, charging allowed",
+          "c1": "Vehicle wants to charge, charging not allowed",
+          "c2": "Vehicle wants to charge, charging allowed",
+          "derating": "Reduced because of temperature",
+          "e": "Error (E)",
+          "f": "Locked or not ready",
+          "error": "Error"
+        }
+      },
+      "energy_total": {
+        "name": "Energy total"
+      },
+      "energy_since_power_on": {
+        "name": "Energy since power on"
+      },
+      "current_l1": {
+        "name": "Current L1"
+      },
+      "current_l2": {
+        "name": "Current L2"
+      },
+      "current_l3": {
+        "name": "Current L3"
+      },
+      "voltage_l1": {
+        "name": "Voltage L1"
+      },
+      "voltage_l2": {
+        "name": "Voltage L2"
+      },
+      "voltage_l3": {
+        "name": "Voltage L3"
+      },
+      "current_limit": {
+        "name": "Current limit"
+      },
+      "failsafe_current": {
+        "name": "Failsafe current"
+      },
+      "watchdog_timeout": {
+        "name": "Watchdog timeout"
+      },
+      "min_current": {
+        "name": "Lowest current"
+      },
+      "max_current": {
+        "name": "Highest current"
+      }
+    },
+    "binary_sensor": {
+      "vehicle_connected": {
+        "name": "Vehicle"
+      },
+      "external_lock": {
+        "name": "External lock"
+      },
+      "remote_lock": {
+        "name": "Remote lock"
+      },
+      "standby": {
+        "name": "Standby allowed"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "The wallbox does not answer: {error}"
+    },
+    "not_a_wallbox": {
+      "message": "The device at this address is not a Heidelberg Energy Control."
+    }
+  }
+}

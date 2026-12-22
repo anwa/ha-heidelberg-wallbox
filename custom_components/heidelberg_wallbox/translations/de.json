@@ -1,0 +1,132 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Heidelberg-Wallbox hinzufügen",
+        "data": {
+          "name": "Name",
+          "host": "Host",
+          "port": "Port",
+          "unit_id": "Modbus-Adresse"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname des Modbus-TCP-Wandlers, an dem die Wallbox hängt.",
+          "unit_id": "Die an der Wallbox eingestellte Adresse, 1 bis 247."
+        }
+      },
+      "reconfigure": {
+        "title": "Verbindung ändern",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "unit_id": "Modbus-Adresse"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname des Modbus-TCP-Wandlers, an dem die Wallbox hängt.",
+          "unit_id": "Die an der Wallbox eingestellte Adresse, 1 bis 247."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Die Wallbox antwortet nicht. Prüfe Host, Port und Modbus-Adresse.",
+      "not_a_wallbox": "An dieser Adresse antwortet ein Gerät, aber keine Heidelberg Energy Control.",
+      "device_in_use": "Der Wandler wird bereits mit anderen Verbindungseinstellungen genutzt."
+    },
+    "abort": {
+      "already_configured": "Diese Wallbox ist bereits eingerichtet.",
+      "reconfigure_successful": "Die Verbindung wurde geändert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Abfrageintervall"
+        },
+        "data_description": {
+          "scan_interval": "Wie oft die Wallbox gelesen wird."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "charging_state": {
+        "name": "Ladezustand",
+        "state": {
+          "a1": "Kein Fahrzeug, Laden gesperrt",
+          "a2": "Kein Fahrzeug, Laden erlaubt",
+          "b1": "Fahrzeug angeschlossen, Laden gesperrt",
+          "b2": "Fahrzeug angeschlossen, Laden erlaubt",
+          "c1": "Fahrzeug will laden, Laden gesperrt",
+          "c2": "Fahrzeug will laden, Laden erlaubt",
+          "derating": "Wegen Temperatur gedrosselt",
+          "e": "Fehler (E)",
+          "f": "Gesperrt oder nicht bereit",
+          "error": "Fehler"
+        }
+      },
+      "energy_total": {
+        "name": "Energie gesamt"
+      },
+      "energy_since_power_on": {
+        "name": "Energie seit dem Einschalten"
+      },
+      "current_l1": {
+        "name": "Strom L1"
+      },
+      "current_l2": {
+        "name": "Strom L2"
+      },
+      "current_l3": {
+        "name": "Strom L3"
+      },
+      "voltage_l1": {
+        "name": "Spannung L1"
+      },
+      "voltage_l2": {
+        "name": "Spannung L2"
+      },
+      "voltage_l3": {
+        "name": "Spannung L3"
+      },
+      "current_limit": {
+        "name": "Stromgrenze"
+      },
+      "failsafe_current": {
+        "name": "Rückfallstrom"
+      },
+      "watchdog_timeout": {
+        "name": "Watchdog-Zeit"
+      },
+      "min_current": {
+        "name": "Kleinster Strom"
+      },
+      "max_current": {
+        "name": "Größter Strom"
+      }
+    },
+    "binary_sensor": {
+      "vehicle_connected": {
+        "name": "Fahrzeug"
+      },
+      "external_lock": {
+        "name": "Externe Sperre"
+      },
+      "remote_lock": {
+        "name": "Fernsperre"
+      },
+      "standby": {
+        "name": "Standby erlaubt"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Die Wallbox antwortet nicht: {error}"
+    },
+    "not_a_wallbox": {
+      "message": "Das Gerät an dieser Adresse ist keine Heidelberg Energy Control."
+    }
+  }
+}
