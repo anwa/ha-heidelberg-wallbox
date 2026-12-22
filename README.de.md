@@ -87,7 +87,9 @@ Mit eingeschalteter Steuerung kommen hinzu:
 |---|---|
 | Schalter *Laden* | Startet und stoppt das Laden. Nach jedem Neustart aus |
 | Auswahl *Ladestrom* | 6, 10, 12 oder 16 A je Phase, die Stufen der Wallbox. Bleibt über Neustarts erhalten |
-| Zahl *Energiemenge* | Schaltet nach so vielen kWh ab, 0 heißt ohne Grenze |
+| Schalter *Energiemenge begrenzen* | Beendet das Laden nach der gewählten Menge und schaltet sich dann selbst aus |
+| Zahl *Energiemenge* | Die Menge dafür in kWh. Bleibt über Neustarts erhalten |
+| Sensor *Verbleibende Energie* | Was noch geladen wird, ohne Grenze unbekannt |
 | Sensor *Ladesteuerung* | Warum das Fahrzeug lädt oder nicht |
 
 ## Steuerung
@@ -105,8 +107,11 @@ Es gibt eine Regel: Die Wallbox bekommt den gewählten Strom, wenn der Schalter 
   Zustand genügt. Ein Template-Sensor mit Auslöser jede Minute leistet das.
 - Ist der Schalter an und kommt die Freigabe zurück, geht das Laden von selbst
   weiter.
-- Die Energiemenge zählt ab dem Einschalten und für jedes Fahrzeug neu. Geprüft
-  wird bei jeder Abfrage, es kann also etwas mehr geladen werden.
+- Die Energiemenge zählt ab dem Einschalten von *Energiemenge begrenzen*, auch über
+  Pausen hinweg. Die Grenze schaltet sich aus, wenn die Menge geladen ist, das
+  Fahrzeug abgesteckt wird oder Home Assistant neu startet. Danach wird ohne Grenze
+  geladen, auch wenn eine Automation startet. Geprüft wird bei jeder Abfrage, es
+  kann also etwas mehr geladen werden.
 - Jeder Befehl wird zurückgelesen und wiederholt, bis die Wallbox ihn übernimmt.
 - Wenn Home Assistant stoppt oder der Eintrag neu geladen wird, wird die Grenze
   auf 0 A gesetzt, und der Schalter ist aus.

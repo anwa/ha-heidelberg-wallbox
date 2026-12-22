@@ -23,7 +23,7 @@ ENERGY_LIMIT = NumberEntityDescription(
     translation_key="energy_limit",
     device_class=NumberDeviceClass.ENERGY,
     native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-    native_min_value=0,
+    native_min_value=0.5,
     native_max_value=200,
     native_step=0.5,
     mode=NumberMode.BOX,
@@ -42,7 +42,7 @@ async def async_setup_entry(
 
 
 class EnergyLimit(WallboxControlEntity, RestoreNumber):
-    """Charging is switched off after this amount. 0 means no limit."""
+    """The amount for the switch that limits the energy. Kept over restarts."""
 
     @property
     def native_value(self) -> float:
@@ -56,6 +56,6 @@ class EnergyLimit(WallboxControlEntity, RestoreNumber):
             self.control.energy_limit = last.native_value
 
     async def async_set_native_value(self, value: float) -> None:
-        """Choose the limit. It counts from the next poll on."""
+        """Choose the amount. A running limit is checked with the next poll."""
         self.control.energy_limit = value
-        self.async_write_ha_state()
+        self.control.async_show()

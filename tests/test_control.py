@@ -285,42 +285,106 @@ async def test_turning_control_off(hass, gateway) -> None:
     assert _limit(gateway) == 100
 
 
+async def _limit_energy(hass, entry, on):
+    await _call(hass, entry, "switch", f"turn_{'on' if on else 'off'}", "limit_energy")
+
+
+async def _charge(hass, entry, gateway, watt_hours):
+    _counter(gateway, watt_hours)
+    await _refresh(hass, entry)
+
+
+def _limited(hass, entry):
+    """Return the switch and the rest."""
+    return (
+        _state(hass, entry, "limit_energy", "switch").state,
+        _state(hass, entry, "energy_left").state,
+    )
+
+
 async def test_energy_limit(hass, gateway) -> None:
-    """Charging ends after the amount, and can be started for another one."""
+    """Charging ends after the amount, and the limit switches itself off."""
     entry = await _controlled(hass, gateway)
-    _counter(gateway, 100000)
-    await _refresh(hass, entry)
+    await _charge(hass, entry, gateway, 100000)
     await _number(hass, entry, "energy_limit", 5)
+    await _limit_energy(hass, entry, True)
     await _switch(hass, entry, True)
-    _counter(gateway, 104900)
-    await _refresh(hass, entry)
+    await _charge(hass, entry, gateway, 104900)
     assert _limit(gateway) == 60
-    _counter(gateway, 105000)
-    await _refresh(hass, entry)
+    assert _limited(hass, entry) == ("on", "0.1")
+    await _charge(hass, entry, gateway, 105000)
     assert _limit(gateway) == 0
     assert _state(hass, entry, "charge", "switch").state == "off"
     assert _status(hass, entry) == "energy_limit"
+    assert _limited(hass, entry) == ("off", "unknown")
+    assert float(_state(hass, entry, "energy_limit", "number").state) == 5
+    # The next start, e.g. by an automation, is not limited.
     await _switch(hass, entry, True)
-    await _refresh(hass, entry)
+    await _charge(hass, entry, gateway, 120000)
     assert _limit(gateway) == 60
 
 
-async def test_energy_limit_starts_anew_with_the_next_vehicle(hass, gateway) -> None:
-    """Unplugging resets the amount."""
+async def test_without_the_switch_there_is_no_energy_limit(hass, gateway) -> None:
+    """The amount alone does nothing."""
     entry = await _controlled(hass, gateway)
-    _counter(gateway, 100000)
-    await _refresh(hass, entry)
-    await _number(hass, entry, "energy_limit", 5)
+    await _charge(hass, entry, gateway, 100000)
+    await _number(hass, entry, "energy_limit", 1)
     await _switch(hass, entry, True)
-    _counter(gateway, 104000)
+    await _charge(hass, entry, gateway, 130000)
+    assert _limit(gateway) == 60
+    # Switched on while charging, it counts from then on.
+    await _limit_energy(hass, entry, True)
+    await _charge(hass, entry, gateway, 130900)
+    assert _limit(gateway) == 60
+    await _limit_energy(hass, entry, False)
+    await _charge(hass, entry, gateway, 140000)
+    assert _limit(gateway) == 60
+
+
+async def test_energy_limit_goes_on_after_a_pause(hass, gateway) -> None:
+    """Stopping and starting does not give more than the amount."""
+    entry = await _controlled(hass, gateway)
+    await _charge(hass, entry, gateway, 100000)
+    await _number(hass, entry, "energy_limit", 5)
+    await _limit_energy(hass, entry, True)
+    await _switch(hass, entry, True)
+    await _charge(hass, entry, gateway, 103000)
+    await _switch(hass, entry, False)
+    await _switch(hass, entry, True)
+    assert _limited(hass, entry) == ("on", "2.0")
+    # A smaller amount than already charged ends it with the next poll.
+    await _number(hass, entry, "energy_limit", 2)
     await _refresh(hass, entry)
+    assert _limit(gateway) == 0
+
+
+async def test_energy_limit_ends_with_unplugging(hass, gateway) -> None:
+    """It can be chosen before plugging in, and holds for one vehicle."""
+    entry = await _controlled(hass, gateway)
+    gateway.set(5, "0002")
+    await _charge(hass, entry, gateway, 100000)
+    await _limit_energy(hass, entry, True)
+    await _refresh(hass, entry)
+    gateway.set(5, WAITING)
+    await _refresh(hass, entry)
+    # An error says nothing about the vehicle.
+    gateway.set(5, "0009")
+    await _refresh(hass, entry)
+    assert _limited(hass, entry) == ("on", "10.0")
     gateway.set(5, "0002")
     await _refresh(hass, entry)
-    assert _status(hass, entry) == "no_vehicle"
-    gateway.set(5, WAITING)
-    _counter(gateway, 107000)
-    await _refresh(hass, entry)
-    assert _limit(gateway) == 60
+    assert _limited(hass, entry) == ("off", "unknown")
+
+
+async def test_energy_limit_after_a_restart(hass, gateway) -> None:
+    """The amount is kept, the switch is off."""
+    entry = await _controlled(hass, gateway)
+    await _number(hass, entry, "energy_limit", 7.5)
+    await _limit_energy(hass, entry, True)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _limited(hass, entry) == ("off", "unknown")
+    assert float(_state(hass, entry, "energy_limit", "number").state) == 7.5
 
 
 @pytest.mark.parametrize(

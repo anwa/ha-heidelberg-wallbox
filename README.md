@@ -84,7 +84,9 @@ With control turned on, there are also:
 |---|---|
 | Switch *Charge* | Starts and stops charging. Off after every restart |
 | Select *Charging current* | 6, 10, 12 or 16 A per phase, the steps the wallbox knows. Kept over restarts |
-| Number *Energy limit* | Switches off after this many kWh, 0 means no limit |
+| Switch *Limit energy* | Ends charging after the chosen amount, then switches itself off |
+| Number *Energy amount* | The amount for it in kWh. Kept over restarts |
+| Sensor *Remaining energy* | What is still charged, unknown without a limit |
 | Sensor *Charging control* | Why the vehicle is charging or not |
 
 ## Control
@@ -100,8 +102,11 @@ There is one rule: the wallbox gets the chosen current if the switch is on
   at `on`. The entity then has to be written regularly, the same state is enough.
   A template sensor that is triggered every minute does that.
 - If the switch is on and the release comes back, charging goes on by itself.
-- The energy limit counts from switching on, and anew for every vehicle. It is
-  checked with every poll, so slightly more may be charged.
+- The energy limit counts from the moment *Limit energy* is switched on, pauses
+  included. It switches itself off when the amount is charged, when the vehicle is
+  unplugged and when Home Assistant restarts. After that, charging is not limited,
+  also if an automation starts it. The amount is checked with every poll, so
+  slightly more may be charged.
 - Every command is read back and repeated until the wallbox has taken it.
 - When Home Assistant stops or the entry is reloaded, the limit is set to 0 A and
   the switch is off.

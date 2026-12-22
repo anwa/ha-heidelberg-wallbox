@@ -159,6 +159,9 @@
           "error": "Fehler",
           "write_failed": "Wallbox übernimmt den Befehl nicht"
         }
+      },
+      "energy_left": {
+        "name": "Verbleibende Energie"
       }
     },
     "binary_sensor": {
@@ -194,6 +197,9 @@
     "switch": {
       "charge": {
         "name": "Laden"
+      },
+      "limit_energy": {
+        "name": "Energiemenge begrenzen"
       }
     },
     "number": {

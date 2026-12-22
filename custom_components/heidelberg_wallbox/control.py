@@ -35,6 +35,7 @@ _LOGGER = logging.getLogger(__name__)
 CHECK_INTERVAL: Final = timedelta(seconds=5)
 # Commands in a row before giving up until the next check.
 MAX_ATTEMPTS: Final = 3
+DEFAULT_ENERGY_LIMIT: Final = 10
 
 STATUS_CHARGING: Final = "charging"
 STATUS_WAITING: Final = "waiting"
@@ -81,11 +82,15 @@ class ChargeControl:
         self.currents = coordinator.info.charge_currents
         # Without a step that fits, there is nothing but 0 A.
         self.current = self.currents[0] if self.currents else 0
-        # kWh from switching on or plugging in; 0 means no limit.
-        self.energy_limit: float = 0
+        # kWh, counted from the moment the limit is switched on. It holds for one
+        # vehicle and one start of Home Assistant, only the amount is kept.
+        self.energy_limit: float = DEFAULT_ENERGY_LIMIT
+        self.energy_limited = False
         self.write_failed = False
         self._limit_reached = False
-        self._energy_start: float | None = None
+        self._energy_start: float = 0
+        self._energy_total: float = 0
+        self._was_connected = False
         self._closed = False
         # Tenths of an ampere as last read; None if a command got lost.
         self._actual: int | None = None
@@ -147,7 +152,6 @@ class ChargeControl:
         """Switch charging on or off; return whether the wallbox has taken it."""
         self.enabled = on
         self._limit_reached = False
-        self._energy_start = self._coordinator.data["energy_total"]
         return await self.async_update()
 
     async def async_set_current(self, current: int) -> bool:
@@ -156,18 +160,37 @@ class ChargeControl:
         return await self.async_update()
 
     @callback
+    def async_limit_energy(self, on: bool) -> None:
+        """Start counting for the energy limit, or lift it."""
+        self.energy_limited = on
+        self._energy_start = self._energy_total
+        self.async_show()
+
+    @property
+    def energy_left(self) -> float | None:
+        """Return the kWh until charging ends, or None without a limit."""
+        if not self.energy_limited:
+            return None
+        used = self._energy_total - self._energy_start
+        return max(0, round(self.energy_limit - used, 3))
+
+    @callback
     def take_poll(self, values: Mapping[str, Any]) -> None:
         """Compare with what the wallbox says, before anything is sent."""
         self._actual = round(values["current_limit"] * 10)
-        total = values["energy_total"]
-        if values["vehicle_connected"] is False or self._energy_start is None:
-            # The next vehicle gets the whole amount.
-            self._energy_start = total
-        used = round(total - self._energy_start, 3)
-        if self.enabled and 0 < self.energy_limit <= used:
-            _LOGGER.debug("Energy limit reached after %s kWh", used)
+        self._energy_total = values["energy_total"]
+        if self.energy_left == 0:
+            self.energy_limited = False
+            self._limit_reached = self.enabled
             self.enabled = False
-            self._limit_reached = True
+        # None means that the wallbox does not know, e.g. during an error.
+        if values["vehicle_connected"]:
+            self._was_connected = True
+        elif values["vehicle_connected"] is False and self._was_connected:
+            # Unplugged. A limit chosen before plugging in is not affected.
+            self._was_connected = False
+            self.energy_limited = False
+            self._limit_reached = False
         self._check_failsafe(values)
 
     # Getting it to the wallbox
@@ -178,10 +201,15 @@ class ChargeControl:
             done = await self.async_apply()
             if self.limit is not None:
                 self._coordinator.data["current_limit"] = self.limit
+        self.async_show()
+        return done
+
+    @callback
+    def async_show(self) -> None:
+        """Write the states of all entities."""
         # The events of the last poll have been reported already.
         self._coordinator.events = []
         self._coordinator.async_update_listeners()
-        return done
 
     async def async_apply(self) -> bool:
         """Write until the wallbox reads back what is wanted. Needs the lock."""
@@ -276,6 +304,7 @@ class ChargeControl:
             "enabled": self.enabled,
             "current": self.current,
             "energy_limit": self.energy_limit,
+            "energy_left": self.energy_left,
             "target": self.target / 10,
             "status": self.status,
             "release_entity": self._release_entity,

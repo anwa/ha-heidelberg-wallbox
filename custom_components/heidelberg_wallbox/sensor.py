@@ -175,6 +175,14 @@ STATUS_SENSOR = SensorEntityDescription(
     options=STATUSES,
 )
 
+ENERGY_LEFT_SENSOR = SensorEntityDescription(
+    key="energy_left",
+    translation_key="energy_left",
+    device_class=SensorDeviceClass.ENERGY,
+    native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+    suggested_display_precision=2,
+)
+
 # Set by switches inside the wallbox, read once at the start.
 LIMIT_SENSORS: tuple[SensorEntityDescription, ...] = (
     _setting("min_current"),
@@ -196,9 +204,12 @@ async def async_setup_entry(
             *(WallboxLimitSensor(coordinator, sensor) for sensor in LIMIT_SENSORS),
         ]
     )
-    if coordinator.control:
+    if control := coordinator.control:
         async_add_entities(
-            [WallboxStatusSensor(coordinator, coordinator.control, STATUS_SENSOR)]
+            [
+                WallboxStatusSensor(coordinator, control, STATUS_SENSOR),
+                WallboxEnergyLeftSensor(coordinator, control, ENERGY_LEFT_SENSOR),
+            ]
         )
 
 
@@ -227,3 +238,12 @@ class WallboxStatusSensor(WallboxControlEntity, SensorEntity):
     def native_value(self) -> str:
         """Return the reason that counts most."""
         return self.control.status
+
+
+class WallboxEnergyLeftSensor(WallboxControlEntity, SensorEntity):
+    """How much is still charged. Unknown while there is no limit."""
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the rest of the amount."""
+        return self.control.energy_left
