@@ -15,6 +15,10 @@ LIMITS_COUNT: Final = 2
 # Holding registers
 CONTROL_ADDRESS: Final = 257
 CONTROL_COUNT: Final = 6
+# The only register that is ever written.
+CURRENT_LIMIT_ADDRESS: Final = 261
+# The wallbox only knows these steps (A), apart from 0.
+CHARGE_CURRENTS: Final = (6, 10, 12, 16)
 
 # The first register layout known to have the whole control block.
 CONTROL_LAYOUT: Final = 0x108
@@ -31,6 +35,7 @@ CHARGING_STATES: Final = {
     10: "f",
     11: "error",
 }
+ERROR_STATES: Final = {"e", "error"}
 _CONNECTED: Final = {2: False, 3: False, 4: True, 5: True, 6: True, 7: True, 8: True}
 _CHARGING_ALLOWED: Final = {7, 8}
 # A phase carries current from here on; vehicles never charge with less than 6 A.
@@ -51,6 +56,15 @@ class WallboxInfo:
     def version(self) -> str:
         """Return the register layout version, one hex digit per part."""
         return f"{self.layout >> 8}.{self.layout >> 4 & 0xF}.{self.layout & 0xF}"
+
+    @property
+    def charge_currents(self) -> tuple[int, ...]:
+        """Return the steps within the limits set inside the wallbox."""
+        return tuple(
+            current
+            for current in CHARGE_CURRENTS
+            if self.min_current <= current <= self.max_current
+        )
 
     @property
     def has_control(self) -> bool:

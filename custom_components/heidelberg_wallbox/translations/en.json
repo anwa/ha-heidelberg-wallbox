@@ -41,12 +41,21 @@
     "step": {
       "init": {
         "data": {
-          "scan_interval": "Reading interval"
+          "scan_interval": "Reading interval",
+          "control": "Control charging",
+          "release_entity": "Release",
+          "release_timeout": "Release expires after"
         },
         "data_description": {
-          "scan_interval": "How often the wallbox is read."
+          "scan_interval": "How often the wallbox is read. With control, at least every 30 s.",
+          "control": "Adds a switch, the charging current, an energy limit and a status. Nothing else may set the current then, for example an automation.",
+          "release_entity": "Optional. The wallbox only gets current while this entity is on. Off, unknown and unavailable mean 0 A. Without an entity, the switch alone decides.",
+          "release_timeout": "The release counts as withdrawn if its entity has not been written for this long, even with the same state. 0 turns this off. Only for entities that are updated regularly."
         }
       }
+    },
+    "error": {
+      "no_control": "This wallbox does not have the registers for control."
     }
   },
   "entity": {
@@ -134,6 +143,22 @@
       },
       "last_session_peak_power": {
         "name": "Last session peak power"
+      },
+      "control_status": {
+        "name": "Charging control",
+        "state": {
+          "charging": "Charging",
+          "waiting": "Waiting for the vehicle",
+          "vehicle_idle": "Vehicle does not ask for power",
+          "no_vehicle": "No vehicle",
+          "stopped": "Stopped",
+          "energy_limit": "Energy limit reached",
+          "not_released": "Not released",
+          "release_expired": "Release too old",
+          "locked": "Locked",
+          "error": "Error",
+          "write_failed": "Wallbox does not take the command"
+        }
       }
     },
     "binary_sensor": {
@@ -165,6 +190,27 @@
           }
         }
       }
+    },
+    "switch": {
+      "charge": {
+        "name": "Charge"
+      }
+    },
+    "number": {
+      "energy_limit": {
+        "name": "Energy limit"
+      }
+    },
+    "select": {
+      "charge_current": {
+        "name": "Charging current",
+        "state": {
+          "6": "6 A",
+          "10": "10 A",
+          "12": "12 A",
+          "16": "16 A"
+        }
+      }
     }
   },
   "exceptions": {
@@ -173,6 +219,15 @@
     },
     "not_a_wallbox": {
       "message": "The device at this address is not a Heidelberg Energy Control."
+    },
+    "write_failed": {
+      "message": "The wallbox has not taken the command yet. It is being repeated."
+    }
+  },
+  "issues": {
+    "failsafe": {
+      "title": "{name} may go on charging without Home Assistant",
+      "description": "If Home Assistant fails, the wallbox should go to 0 A by itself. With the current settings this is not certain: failsafe current {failsafe} A, watchdog {watchdog} s, reading interval {interval} s.\n\nSet the failsafe current (register 262) to 0 and the watchdog (register 257) to at least twice the reading interval. The integration does not change these registers."
     }
   }
 }

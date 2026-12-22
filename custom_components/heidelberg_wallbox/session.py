@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Any, Final
 
-from .registers import Value
+from .registers import ERROR_STATES, Value
 
 # Plugging in without charging does not replace the last session.
 MIN_ENERGY: Final = 0.01
@@ -30,7 +30,6 @@ EVENTS: Final = [
     EVENT_ERROR,
 ]
 
-_ERROR_STATES: Final = {"e", "error"}
 # Why charging stopped, as far as the state tells.
 _STOP_REASONS: Final = {"b2": "vehicle", "b1": "wallbox", "c1": "wallbox"}
 
@@ -114,7 +113,7 @@ class SessionTracker:
         if before["charging"] and not values["charging"]:
             reason = _STOP_REASONS.get(state, "other")
             events.append((EVENT_CHARGING_STOPPED, {**energy, "reason": reason}))
-        if state in _ERROR_STATES and before["charging_state"] not in _ERROR_STATES:
+        if state in ERROR_STATES and before["charging_state"] not in ERROR_STATES:
             events.append((EVENT_ERROR, {"charging_state": state}))
         # Also after an error, when the last known state is older than one poll.
         if values["vehicle_connected"] is False and self.current:

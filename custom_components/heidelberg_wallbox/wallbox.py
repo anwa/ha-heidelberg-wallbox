@@ -1,13 +1,14 @@
-"""Read one Heidelberg Energy Control."""
+"""Talk to one Heidelberg Energy Control."""
 
 from __future__ import annotations
 
 from modbus_connection import ModbusError
 
-from .link import HubReadError, Link
+from .link import HubError, Link
 from .registers import (
     CONTROL_ADDRESS,
     CONTROL_COUNT,
+    CURRENT_LIMIT_ADDRESS,
     LAYOUT_ADDRESS,
     LIMITS_ADDRESS,
     LIMITS_COUNT,
@@ -20,7 +21,7 @@ from .registers import (
     decode_status,
 )
 
-READ_ERRORS = (ModbusError, OSError, HubReadError)
+READ_ERRORS = (ModbusError, OSError, HubError)
 
 
 class NotAWallboxError(Exception):
@@ -28,7 +29,7 @@ class NotAWallboxError(Exception):
 
 
 class Wallbox:
-    """A Heidelberg Energy Control. Only ever reads, never writes."""
+    """A Heidelberg Energy Control. Writes nothing but the current limit."""
 
     def __init__(self, link: Link) -> None:
         """Wrap the link; no I/O happens here."""
@@ -57,3 +58,9 @@ class Wallbox:
                 await self._link.async_read_holding(CONTROL_ADDRESS, CONTROL_COUNT)
             )
         return values
+
+    async def async_set_limit(self, tenths: int) -> int:
+        """Set the limit in tenths of an ampere and return what it is now."""
+        await self._link.async_write(CURRENT_LIMIT_ADDRESS, tenths)
+        [actual] = await self._link.async_read_holding(CURRENT_LIMIT_ADDRESS, 1)
+        return actual

@@ -24,5 +24,6 @@ async def async_get_config_entry_diagnostics(
         "last_update_success": coordinator.last_update_success,
         "failed_polls": coordinator.failed_polls,
         "values": coordinator.data,
+        "control": coordinator.control.as_dict() if coordinator.control else None,
         "sessions": coordinator.tracker.as_dict(),
     }

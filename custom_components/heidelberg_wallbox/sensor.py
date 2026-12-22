@@ -22,8 +22,9 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .control import STATUSES
 from .coordinator import WallboxConfigEntry
-from .entity import WallboxEntity
+from .entity import WallboxControlEntity, WallboxEntity
 from .registers import CHARGING_STATES
 
 # The coordinator does all the reading.
@@ -166,6 +167,14 @@ CONTROL_SENSORS: tuple[SensorEntityDescription, ...] = (
     _setting("watchdog_timeout", UnitOfTime.SECONDS, SensorDeviceClass.DURATION),
 )
 
+# Only there if control is turned on in the options.
+STATUS_SENSOR = SensorEntityDescription(
+    key="control_status",
+    translation_key="control_status",
+    device_class=SensorDeviceClass.ENUM,
+    options=STATUSES,
+)
+
 # Set by switches inside the wallbox, read once at the start.
 LIMIT_SENSORS: tuple[SensorEntityDescription, ...] = (
     _setting("min_current"),
@@ -187,6 +196,10 @@ async def async_setup_entry(
             *(WallboxLimitSensor(coordinator, sensor) for sensor in LIMIT_SENSORS),
         ]
     )
+    if coordinator.control:
+        async_add_entities(
+            [WallboxStatusSensor(coordinator, coordinator.control, STATUS_SENSOR)]
+        )
 
 
 class WallboxSensor(WallboxEntity, SensorEntity):
@@ -205,3 +218,12 @@ class WallboxLimitSensor(WallboxEntity, SensorEntity):
     def native_value(self) -> int:
         """Return the limit."""
         return getattr(self.coordinator.info, self.entity_description.key)
+
+
+class WallboxStatusSensor(WallboxControlEntity, SensorEntity):
+    """Why the vehicle is charging or not."""
+
+    @property
+    def native_value(self) -> str:
+        """Return the reason that counts most."""
+        return self.control.status

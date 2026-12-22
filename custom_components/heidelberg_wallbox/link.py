@@ -1,4 +1,4 @@
-"""Two ways to reach the wallbox, both read-only.
+"""Two ways to reach the wallbox.
 
 Many RS-485 gateways mix up the answers when two TCP connections ask at the same
 time. If the YAML configuration already has a Modbus hub for the gateway, its
@@ -28,6 +28,7 @@ from homeassistant.components.modbus import (
 from homeassistant.components.modbus.const import (
     CALL_TYPE_REGISTER_HOLDING,
     CALL_TYPE_REGISTER_INPUT,
+    CALL_TYPE_WRITE_REGISTER,
     DATA_MODBUS_HUBS,
 )
 from homeassistant.config_entries import ConfigEntry
@@ -44,18 +45,21 @@ MESSAGE_SPACING = 0.05
 _LOST_FRAME = (ModbusTimeoutError, ModbusConnectionError, ModbusProtocolError)
 
 
-class HubReadError(Exception):
-    """The YAML hub could not read; it has already logged the reason."""
+class HubError(Exception):
+    """The YAML hub got no good answer; it has already logged the reason."""
 
 
 class Link(Protocol):
-    """Reads registers. There is deliberately no way to write."""
+    """Reads registers and writes single ones."""
 
     async def async_read_input(self, address: int, count: int) -> list[int]:
         """Read input registers."""
 
     async def async_read_holding(self, address: int, count: int) -> list[int]:
         """Read holding registers."""
+
+    async def async_write(self, address: int, value: int) -> None:
+        """Write one holding register."""
 
 
 class SharedLink:
@@ -69,20 +73,24 @@ class SharedLink:
 
     async def async_read_input(self, address: int, count: int) -> list[int]:
         """Read input registers."""
-        return await self._async_read(self._unit.read_input_registers, address, count)
+        return await self._async_ask(self._unit.read_input_registers, address, count)
 
     async def async_read_holding(self, address: int, count: int) -> list[int]:
         """Read holding registers."""
-        return await self._async_read(self._unit.read_holding_registers, address, count)
+        return await self._async_ask(self._unit.read_holding_registers, address, count)
 
-    async def _async_read(self, read: Any, address: int, count: int) -> list[int]:
-        """Read, asking once more if the answer got lost."""
+    async def async_write(self, address: int, value: int) -> None:
+        """Write one holding register."""
+        await self._async_ask(self._unit.write_register, address, value)
+
+    async def _async_ask(self, call: Any, *args: int) -> Any:
+        """Call, asking once more if the answer got lost."""
         try:
-            return await read(address, count)
+            return await call(*args)
         except ClientClosedError:
             raise
         except _LOST_FRAME:
-            return await read(address, count)
+            return await call(*args)
 
 
 class YamlHubLink:
@@ -108,13 +116,21 @@ class YamlHubLink:
         """Read holding registers."""
         return await self._async_read(CALL_TYPE_REGISTER_HOLDING, address, count)
 
-    async def _async_read(self, call: str, address: int, count: int) -> list[int]:
+    async def async_write(self, address: int, value: int) -> None:
+        """Write one holding register."""
+        if await self._async_call(CALL_TYPE_WRITE_REGISTER, address, value) is None:
+            raise HubError(f"Modbus hub {self._name} could not write {address}")
+
+    async def _async_call(self, call: str, address: int, value: int) -> Any:
         hub = self._hass.data.get(DATA_MODBUS_HUBS, {}).get(self._name)
         if hub is None or not hub.connected:
-            raise HubReadError(f"Modbus hub {self._name} is not connected")
-        result = await hub.async_pb_call(self._unit_id, address, count, call)
+            raise HubError(f"Modbus hub {self._name} is not connected")
+        return await hub.async_pb_call(self._unit_id, address, value, call)
+
+    async def _async_read(self, call: str, address: int, count: int) -> list[int]:
+        result = await self._async_call(call, address, count)
         if result is None or len(result.registers) != count:
-            raise HubReadError(f"Modbus hub {self._name} could not read {address}")
+            raise HubError(f"Modbus hub {self._name} could not read {address}")
         return list(result.registers)
 
 

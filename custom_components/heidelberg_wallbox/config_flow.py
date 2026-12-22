@@ -18,6 +18,9 @@ from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT, CONF_SCAN_INTER
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.selector import (
+    BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -25,10 +28,14 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_CONTROL,
+    CONF_RELEASE_ENTITY,
+    CONF_RELEASE_TIMEOUT,
     CONF_UNIT_ID,
     DEFAULT_PORT,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    MAX_RELEASE_TIMEOUT,
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
@@ -132,25 +139,44 @@ class WallboxConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
+OPTIONS_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): (
+            _whole_number(MIN_SCAN_INTERVAL, MAX_SCAN_INTERVAL, "s")
+        ),
+        probatio.Required(CONF_CONTROL, default=False): BooleanSelector(),
+        probatio.Optional(CONF_RELEASE_ENTITY): EntitySelector(
+            EntitySelectorConfig(domain=["binary_sensor", "input_boolean"])
+        ),
+        probatio.Required(CONF_RELEASE_TIMEOUT, default=0): (
+            _whole_number(0, MAX_RELEASE_TIMEOUT, "s")
+        ),
+    }
+)
+
+
 class WallboxOptionsFlow(OptionsFlowWithReload):
-    """Change how often the wallbox is read."""
+    """Change how often the wallbox is read, and whether it is controlled."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for the interval."""
+        """Ask for the options."""
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
-        current = self.config_entry.options.get(
-            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
-        )
+            if user_input[CONF_CONTROL] and not self._can_control():
+                errors[CONF_CONTROL] = "no_control"
+            else:
+                return self.async_create_entry(data=user_input)
         return self.async_show_form(
             step_id="init",
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(CONF_SCAN_INTERVAL, default=current): (
-                        _whole_number(MIN_SCAN_INTERVAL, MAX_SCAN_INTERVAL, "s")
-                    )
-                }
+            data_schema=self.add_suggested_values_to_schema(
+                OPTIONS_SCHEMA, user_input or self.config_entry.options
             ),
+            errors=errors,
         )
+
+    def _can_control(self) -> bool:
+        """Return False only if the wallbox is known to lack the registers."""
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        return coordinator is None or coordinator.info.has_control

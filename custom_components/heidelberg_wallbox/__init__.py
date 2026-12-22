@@ -11,7 +11,14 @@ from .coordinator import WallboxConfigEntry, WallboxCoordinator, session_store
 from .link import async_get_link
 from .wallbox import READ_ERRORS, NotAWallboxError, Wallbox
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SENSOR]
+PLATFORMS = [
+    Platform.BINARY_SENSOR,
+    Platform.EVENT,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WallboxConfigEntry) -> bool:
@@ -33,6 +40,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WallboxConfigEntry) -> b
     coordinator = WallboxCoordinator(hass, entry, wallbox, info)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    if coordinator.control:
+        coordinator.control.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
@@ -40,6 +49,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WallboxConfigEntry) -> b
 async def async_unload_entry(hass: HomeAssistant, entry: WallboxConfigEntry) -> bool:
     """Unload a wallbox."""
     if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        if control := entry.runtime_data.control:
+            await control.async_close()
         await entry.runtime_data.async_save()
     return unloaded
 

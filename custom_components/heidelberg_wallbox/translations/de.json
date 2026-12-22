@@ -41,12 +41,21 @@
     "step": {
       "init": {
         "data": {
-          "scan_interval": "Abfrageintervall"
+          "scan_interval": "Abfrageintervall",
+          "control": "Laden steuern",
+          "release_entity": "Freigabe",
+          "release_timeout": "Freigabe läuft ab nach"
         },
         "data_description": {
-          "scan_interval": "Wie oft die Wallbox gelesen wird."
+          "scan_interval": "Wie oft die Wallbox gelesen wird. Mit Steuerung mindestens alle 30 s.",
+          "control": "Ergänzt einen Schalter, den Ladestrom, eine Energiemenge und einen Status. Dann darf nichts anderes den Strom vorgeben, zum Beispiel keine Automation.",
+          "release_entity": "Optional. Die Wallbox bekommt nur Strom, solange diese Entität an ist. Aus, unbekannt und nicht verfügbar bedeuten 0 A. Ohne Entität entscheidet allein der Schalter.",
+          "release_timeout": "Die Freigabe gilt als entzogen, wenn ihre Entität so lange nicht geschrieben wurde, auch nicht mit gleichem Zustand. 0 schaltet das ab. Nur für Entitäten, die regelmäßig aktualisiert werden."
         }
       }
+    },
+    "error": {
+      "no_control": "Diese Wallbox hat die Register für die Steuerung nicht."
     }
   },
   "entity": {
@@ -134,6 +143,22 @@
       },
       "last_session_peak_power": {
         "name": "Letzter Ladevorgang Höchstleistung"
+      },
+      "control_status": {
+        "name": "Ladesteuerung",
+        "state": {
+          "charging": "Lädt",
+          "waiting": "Wartet auf das Fahrzeug",
+          "vehicle_idle": "Fahrzeug fordert nichts an",
+          "no_vehicle": "Kein Fahrzeug",
+          "stopped": "Gestoppt",
+          "energy_limit": "Energiemenge erreicht",
+          "not_released": "Nicht freigegeben",
+          "release_expired": "Freigabe veraltet",
+          "locked": "Gesperrt",
+          "error": "Fehler",
+          "write_failed": "Wallbox übernimmt den Befehl nicht"
+        }
       }
     },
     "binary_sensor": {
@@ -165,6 +190,27 @@
           }
         }
       }
+    },
+    "switch": {
+      "charge": {
+        "name": "Laden"
+      }
+    },
+    "number": {
+      "energy_limit": {
+        "name": "Energiemenge"
+      }
+    },
+    "select": {
+      "charge_current": {
+        "name": "Ladestrom",
+        "state": {
+          "6": "6 A",
+          "10": "10 A",
+          "12": "12 A",
+          "16": "16 A"
+        }
+      }
     }
   },
   "exceptions": {
@@ -173,6 +219,15 @@
     },
     "not_a_wallbox": {
       "message": "Das Gerät an dieser Adresse ist keine Heidelberg Energy Control."
+    },
+    "write_failed": {
+      "message": "Die Wallbox hat den Befehl noch nicht übernommen. Er wird wiederholt."
+    }
+  },
+  "issues": {
+    "failsafe": {
+      "title": "{name} lädt ohne Home Assistant vielleicht weiter",
+      "description": "Fällt Home Assistant aus, soll die Wallbox von selbst auf 0 A gehen. Mit den jetzigen Einstellungen ist das nicht sicher: Rückfallstrom {failsafe} A, Watchdog {watchdog} s, Abfrageintervall {interval} s.\n\nBitte den Rückfallstrom (Register 262) auf 0 und den Watchdog (Register 257) auf mindestens das Doppelte des Abfrageintervalls stellen. Die Integration ändert diese Register nicht."
     }
   }
 }
