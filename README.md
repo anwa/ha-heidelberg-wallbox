@@ -3,9 +3,9 @@
 **English** | [Deutsch](https://github.com/anwa/ha-heidelberg-wallbox/blob/main/README.de.md)
 
 Reads and controls a Heidelberg Energy Control wallbox through a Modbus TCP gateway.
-Everything is set up in the UI. If your YAML configuration already has a Modbus
-hub for the same gateway, the integration uses its connection, so both can run
-side by side.
+Everything is set up in the UI. The integration uses Home Assistant's shared
+Modbus connections: all devices behind one gateway share a single connection,
+also those of other integrations that use it.
 
 **Control is off by default.** Until you turn it on in the options, the
 integration only reads. Control has been tested on a real wallbox with
@@ -41,23 +41,16 @@ Enter a name, the host and port of the gateway, and the Modbus address.
 - **Configure** changes the reading interval (10 s, from 5 to 300 s) and turns
   on control.
 
-## Running next to a YAML configuration
+## Moving from YAML
 
-Some gateways mix up the answers when two connections ask at the same time. The
-integration therefore looks for a Modbus hub with the same host and port in the
-YAML configuration:
+A Modbus hub in the YAML configuration keeps a connection of its own. Some
+gateways mix up the answers when two connections ask at the same time, so the
+values or the control of the wallbox can go wrong. **Remove the hub for this
+gateway from the YAML file and restart Home Assistant before you set up the
+integration.**
 
-- **There is one:** All requests go through this hub, one after the other. No
-  second connection is opened. Enter the host exactly as in the YAML file; an IP
-  address in one place and a host name in the other are not recognized as the
-  same gateway.
-- **There is none:** The integration uses Home Assistant's shared Modbus
-  connections.
-
-After the hub was removed from the YAML file and Home Assistant was restarted,
-the integration switches over by itself. Home Assistant will drop access to YAML
-hubs with version 2027.10. Running side by side is meant for the time of moving
-over.
+Up to version 0.4.0 the integration could use the connection of such a hub. Home
+Assistant ends this access with version 2027.10, so it was removed in 0.5.0.
 
 ## Entities
 

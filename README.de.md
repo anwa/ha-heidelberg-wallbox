@@ -4,9 +4,9 @@
 
 Liest und steuert eine Wallbox Heidelberg Energy Control über einen
 Modbus-TCP-Wandler.
-Eingerichtet wird alles in der Oberfläche. Gibt es in der YAML-Konfiguration
-schon einen Modbus-Hub für denselben Wandler, nutzt die Integration dessen
-Verbindung. So können beide nebeneinander laufen.
+Eingerichtet wird alles in der Oberfläche. Die Integration nutzt die gemeinsamen
+Modbus-Verbindungen von Home Assistant: Alle Geräte an einem Wandler teilen sich
+eine Verbindung, auch die anderer Integrationen, die sie nutzen.
 
 **Die Steuerung ist ab Werk aus.** Bis sie in den Optionen eingeschaltet wird,
 liest die Integration nur. Die Steuerung wurde an einer echten Wallbox mit
@@ -44,23 +44,17 @@ Einzugeben sind ein Name, Host und Port des Wandlers und die Modbus-Adresse.
 - **Konfigurieren** ändert das Abfrageintervall (10 s, möglich sind 5 bis 300 s)
   und schaltet die Steuerung ein.
 
-## Betrieb neben einer YAML-Konfiguration
+## Umstieg von YAML
 
-Manche Wandler vertauschen die Antworten, wenn zwei Verbindungen gleichzeitig
-fragen. Die Integration sucht deshalb in der YAML-Konfiguration nach einem
-Modbus-Hub mit demselben Host und Port:
+Ein Modbus-Hub in der YAML-Konfiguration hält eine eigene Verbindung. Manche
+Wandler vertauschen die Antworten, wenn zwei Verbindungen gleichzeitig fragen.
+Dann können Werte und die Steuerung der Wallbox gestört sein. **Den Hub für
+diesen Wandler deshalb aus der YAML-Datei entfernen und Home Assistant neu
+starten, bevor die Integration eingerichtet wird.**
 
-- **Es gibt einen:** Alle Anfragen laufen nacheinander über diesen Hub. Eine
-  zweite Verbindung wird nicht geöffnet. Den Host genau wie in der YAML-Datei
-  eintragen; eine IP-Adresse an der einen und ein Hostname an der anderen Stelle
-  werden nicht als derselbe Wandler erkannt.
-- **Es gibt keinen:** Die Integration nutzt die gemeinsamen Modbus-Verbindungen
-  von Home Assistant.
-
-Wurde der Hub aus der YAML-Datei entfernt und Home Assistant neu gestartet,
-stellt sich die Integration von selbst um. Home Assistant beendet den Zugriff auf
-YAML-Hubs mit Version 2027.10. Der Parallelbetrieb ist für die Zeit der
-Umstellung gedacht.
+Bis Version 0.4.0 konnte die Integration die Verbindung eines solchen Hubs
+mitbenutzen. Home Assistant beendet diesen Zugriff mit Version 2027.10, deshalb
+ist er in 0.5.0 entfallen.
 
 ## Entitäten
 

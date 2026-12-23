@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from modbus_connection import ModbusError
 
-from .link import HubError, Link
+from .link import Link
 from .registers import (
     CONTROL_ADDRESS,
     CONTROL_COUNT,
@@ -21,7 +21,7 @@ from .registers import (
     decode_status,
 )
 
-READ_ERRORS = (ModbusError, OSError, HubError)
+READ_ERRORS = (ModbusError, OSError)
 
 
 class NotAWallboxError(Exception):
@@ -34,11 +34,6 @@ class Wallbox:
     def __init__(self, link: Link) -> None:
         """Wrap the link; no I/O happens here."""
         self._link = link
-
-    @property
-    def link_type(self) -> str:
-        """Return which way the wallbox is reached, for diagnostics."""
-        return type(self._link).__name__
 
     async def async_identify(self) -> WallboxInfo:
         """Read the register layout and the limits set inside the wallbox."""

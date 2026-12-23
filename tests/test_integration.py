@@ -4,6 +4,9 @@ import asyncio
 import json
 from pathlib import Path
 
+from modbus_connection import ModbusTcpParams
+
+from homeassistant.components.modbus import async_get_temporary_unit
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
     SOURCE_USER,
@@ -11,7 +14,6 @@ from homeassistant.config_entries import (
 )
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
 DOMAIN = "heidelberg_wallbox"
@@ -50,33 +52,6 @@ def _state(hass, entry, key, platform=SENSOR):
 async def _refresh(hass, entry):
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
-
-
-async def _yaml_hub(hass, gateway):
-    """Set up a Modbus hub the way a YAML configuration does."""
-    sensor = {
-        "name": "YAML state",
-        "slave": 1,
-        "address": 5,
-        "input_type": "input",
-        "data_type": "uint16",
-        "scan_interval": 1,
-    }
-    hub = {
-        "name": "hub1",
-        "type": "tcp",
-        "host": "127.0.0.1",
-        "port": gateway.port,
-        "timeout": 1,
-        "sensors": [sensor],
-    }
-    assert await async_setup_component(hass, "modbus", {"modbus": [hub]})
-    await hass.async_block_till_done()
-    for _ in range(50):
-        if (state := hass.states.get("sensor.yaml_state")) and state.state == "2":
-            return
-        await asyncio.sleep(0.05)
-    raise AssertionError("the YAML hub does not read")
 
 
 async def test_add_a_wallbox(hass, gateway) -> None:
@@ -232,7 +207,7 @@ async def test_diagnostics(hass, gateway) -> None:
     entry = await _add(hass, gateway)
     report = await async_get_config_entry_diagnostics(hass, entry)
     assert "127.0.0.1" not in json.dumps(report, default=str)
-    assert (report["connection"], report["layout"]) == ("SharedLink", "1.0.8")
+    assert report["layout"] == "1.0.8"
 
 
 async def test_only_reads(hass, gateway) -> None:
@@ -243,58 +218,23 @@ async def test_only_reads(hass, gateway) -> None:
     assert gateway.functions == {3, 4}
 
 
-async def test_shares_the_connection_of_the_yaml_hub(hass, gateway) -> None:
-    """Next to a YAML hub no second connection is opened, both keep reading."""
-    await _yaml_hub(hass, gateway)
-    assert gateway.connections == 1
-    entry = await _add(hass, gateway)
-    assert _state(hass, entry, "charging_state").state == "a1"
-
-    gateway.set(5, "0004")
-    for _ in range(5):
-        await _refresh(hass, entry)
-    assert _state(hass, entry, "charging_state").state == "b1"
-    await asyncio.sleep(1.2)
-    assert hass.states.get("sensor.yaml_state").state == "4"
-    assert gateway.connections == 1
-    assert gateway.functions == {3, 4}
-
-    # Removing the entry leaves the hub alone.
-    await hass.config_entries.async_remove(entry.entry_id)
-    gateway.set(5, "0005")
-    await asyncio.sleep(1.2)
-    assert hass.states.get("sensor.yaml_state").state == "5"
-    assert gateway.connections == 1
+async def test_other_integrations_share_the_connection(hass, gateway) -> None:
+    """Another device behind the gateway does not open a second link."""
+    await _add(hass, gateway)
+    before = gateway.connections
+    params = ModbusTcpParams(host="127.0.0.1", port=gateway.port)
+    async with async_get_temporary_unit(hass, params, 1) as unit:
+        assert await unit.read_input_registers(5, 1) == [2]
+    assert gateway.connections == before
 
 
-async def test_yaml_hub_errors(hass, gateway) -> None:
-    """The form names the mistake when it checks through the YAML hub."""
-    await _yaml_hub(hass, gateway)
-    gateway.add_wallbox(7, layout="0000")
-    result = await _submit(hass, _input(gateway, 7, name="x"))
-    assert result["errors"] == {"base": "not_a_wallbox"}
-    gateway.wallboxes[8] = {3: {}, 4: {}}
-    result = await _submit(hass, _input(gateway, 8, name="x"))
-    assert result["errors"] == {"base": "cannot_connect"}
-
-
-async def test_yaml_hub_removed_and_reloaded(hass, gateway) -> None:
-    """Without the hub the entry opens a connection of its own after a reload."""
-    from homeassistant.components.modbus.const import DATA_MODBUS_HUBS
-
-    await _yaml_hub(hass, gateway)
-    entry = await _add(hass, gateway)
-    hub = hass.data[DATA_MODBUS_HUBS].pop("hub1")
-    await hub.async_close()
-    for _ in range(3):
-        await _refresh(hass, entry)
-    assert _state(hass, entry, "power").state == "unavailable"
-
-    await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
-    assert entry.state is ConfigEntryState.LOADED
-    assert _state(hass, entry, "power").state == "0"
-    assert gateway.connections == 2
+def test_no_access_to_yaml_hubs() -> None:
+    """Home Assistant 2027.10 removes `get_hub`; importing it would fail."""
+    folder = Path(__file__).parents[1] / "custom_components" / DOMAIN
+    for path in folder.glob("*.py"):
+        text = path.read_text("utf-8")
+        assert "get_hub" not in text, path
+        assert "DATA_MODBUS_HUBS" not in text, path
 
 
 async def test_older_layout(hass, gateway) -> None:

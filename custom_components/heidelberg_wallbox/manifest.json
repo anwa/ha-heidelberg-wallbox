@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/anwa/ha-heidelberg-wallbox/issues",
   "loggers": ["modbus_connection", "tmodbus"],
   "requirements": [],
-  "version": "0.4.0"
+  "version": "0.5.0"
 }

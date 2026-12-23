@@ -14,12 +14,11 @@ from .coordinator import WallboxConfigEntry
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: WallboxConfigEntry
 ) -> dict[str, Any]:
-    """Return settings, connection and the last values."""
+    """Return settings and the last values."""
     coordinator = entry.runtime_data
     return {
         "data": async_redact_data(dict(entry.data), {CONF_HOST}),
         "options": dict(entry.options),
-        "connection": coordinator.wallbox.link_type,
         "layout": coordinator.info.version,
         "last_update_success": coordinator.last_update_success,
         "failed_polls": coordinator.failed_polls,

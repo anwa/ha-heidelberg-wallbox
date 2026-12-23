@@ -4,7 +4,7 @@ import asyncio
 from datetime import timedelta
 
 import pytest
-from test_integration import _add, _counter, _refresh, _state, _yaml_hub
+from test_integration import _add, _counter, _refresh, _state
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
@@ -437,9 +437,8 @@ async def test_old_wallbox_cannot_be_controlled(hass, gateway) -> None:
     assert result["errors"] == {"control": "no_control"}
 
 
-async def test_control_through_the_yaml_hub(hass, gateway) -> None:
-    """Commands take the connection of the hub, a lost one is noticed."""
-    await _yaml_hub(hass, gateway)
+async def test_a_lost_stop_is_noticed_and_repeated(hass, gateway) -> None:
+    """A stop that got lost is shown as failed and then reaches the wallbox."""
     entry = await _controlled(hass, gateway, release="on")
     await _switch(hass, entry, True)
     assert _limit(gateway) == 60
@@ -448,7 +447,6 @@ async def test_control_through_the_yaml_hub(hass, gateway) -> None:
     await _until(lambda: _status(hass, entry) == "write_failed", 8)
     gateway.lose_writes = False
     await _until(lambda: _limit(gateway) == 0, 8)
-    assert gateway.connections == 1
 
 
 async def test_commands_and_polls_at_the_same_time(hass, gateway) -> None:
